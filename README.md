@@ -126,6 +126,59 @@ and raise `--batch-size` from the CPU-tuned 8.
 Contact prediction is not implemented. It needs reference structures and ESM-2's
 separately trained contact head, which is a different kind of measurement.
 
+## Results
+
+Recovery is the mean signed Spearman over the ten datasets divided by the
+full-precision mean. Raw per-run numbers are in `results.jsonl` and
+`ss_results.jsonl`; `summary.csv` has every configuration.
+
+| Checkpoint | FP32 mean rho | INT4 | INT2 | ternary, all linears | ternary, FFN only |
+| --- | --- | --- | --- | --- | --- |
+| 8M | 0.368 | 89% | 12% | -4% | 16% |
+| 35M | 0.480 | 92% | 0% | 6% | 28% |
+| 150M | 0.526 | 99% | 7% | 1% | 38% |
+| 650M | 0.522 | 98% | not run | 3% | 61% |
+
+Ternary over all linears gives no usable signal at any size. Restricting the
+ternary scope to the FFN and leaving attention in FP32 recovers real
+performance, and that number rises monotonically with checkpoint size and has
+not flattened at 650M. INT4 behaves normally and serves as the control that the
+pipeline is sound; FP32 ESM-2 650M scoring 0.730 on BLAT_ECOLX_Stiffler_2015
+matches the published figure for that checkpoint.
+
+Codebook variants, all at 35M over all linears: per-channel scales 18%, group
+128 6%, group 32 2%, asymmetric grid with row offset -1%, ternary with INT4
+outer blocks -3%, plain round-to-nearest -3%. The choice of grid is not what
+decides the outcome; the scope is.
+
+Per-dataset full-precision baselines to compare against:
+
+| DMS_id | 8M | 35M | 150M | 650M |
+| --- | --- | --- | --- | --- |
+| BLAT_ECOLX_Stiffler_2015 | 0.366 | 0.541 | 0.657 | 0.730 |
+| CALM1_HUMAN_Weile_2017 | 0.161 | 0.199 | 0.195 | 0.212 |
+| TRPC_THEMA_Chan_2017 | 0.327 | 0.470 | 0.503 | 0.464 |
+| SPG1_STRSG_Olson_2014 | 0.296 | 0.233 | 0.253 | 0.276 |
+| GRB2_HUMAN_Faure_2021 | 0.591 | 0.693 | 0.729 | 0.726 |
+| TPMT_HUMAN_Matreyek_2018 | 0.301 | 0.434 | 0.535 | 0.544 |
+| VKOR1_HUMAN_Chiasson_2020_abundance | 0.259 | 0.452 | 0.519 | 0.504 |
+| UBE4B_HUMAN_Tsuboyama_2023_3L1X | 0.368 | 0.511 | 0.627 | 0.584 |
+| RPC1_BP434_Tsuboyama_2023_1R69 | 0.640 | 0.681 | 0.693 | 0.615 |
+| NUSG_MYCTU_Tsuboyama_2023_2MI6 | 0.370 | 0.587 | 0.552 | 0.561 |
+
+Secondary structure, three-state accuracy on CB513 against a 43.8%
+majority-class floor:
+
+| Checkpoint | FP32 | INT4 | ternary, all linears |
+| --- | --- | --- | --- |
+| 8M | 74.3% | 73.9% | 58.9% |
+| 35M | 77.8% | 77.2% | 60.8% |
+| 150M | 81.1% | 80.7% | 65.0% |
+
+So representations survive ternary far better than the output distribution
+does, read with the caveat that the probe retrains and the zero-shot scoring
+cannot.
+
 ## Caveats
 
 - The quantizer here is training-free. It has no distillation stage, which is
