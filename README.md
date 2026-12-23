@@ -8,6 +8,10 @@ measured where a protein language model lands.
 Everything here runs on CPU. The full sweep over four checkpoints takes a few
 hours on four cores.
 
+[FINDINGS.md](FINDINGS.md) is the write-up: what was run, what came out, the
+limitations, and what would settle the open question. This file is the
+replication detail.
+
 ```bash
 pip install -r requirements.txt
 
